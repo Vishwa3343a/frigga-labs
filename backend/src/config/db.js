@@ -1,0 +1,18 @@
+const mongoose = require('mongoose');
+
+async function connectDB(uri) {
+  mongoose.set('strictQuery', true);
+  await mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 8000,
+  });
+  return mongoose.connection;
+}
+
+async function disconnectDB() {
+  if (mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect();
+  }
+}
+
+module.exports = { connectDB, disconnectDB };
+
