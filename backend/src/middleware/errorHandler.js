@@ -45,10 +45,7 @@ function errorHandler(err, _req, res, _next) {
   const payload = {
     success: false,
     error: {
-      message:
-        statusCode >= 500 && env.nodeEnv === 'production'
-          ? 'An unexpected server error occurred.'
-          : message,
+      message: statusCode >= 500 ? 'An unexpected server error occurred.' : message,
       ...(details ? { details } : {}),
     },
   };

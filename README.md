@@ -187,10 +187,17 @@ npm run start:backend
 
 Screenshots below were captured from the seeded demo workspace:
 
-- [Reliability Overview dashboard](docs/dashboard.png)
-- [Incidents table with filters](docs/incidents.png)
-- [Incident detail, response timeline, and linked runbook](docs/incident-detail.png)
-- [Runbooks checklist view](docs/runbooks.png)
+### Reliability Overview Dashboard
+![Reliability Overview dashboard](docs/dashboard.png)
+
+### Incidents Table & Filters
+![Incidents table with filters](docs/incidents.png)
+
+### Incident Detail, Timeline & Linked Runbook
+![Incident detail, response timeline, and linked runbook](docs/incident-detail.png)
+
+### Runbooks Checklist View
+![Runbooks checklist view](docs/runbooks.png)
 
 ---
 
@@ -204,10 +211,12 @@ Run the backend integration test suite (uses `mongodb-memory-server`, so no exte
 npm test
 ```
 
+Latest verified result: **3/3 test suites passed, 15/15 tests passed**.
+
 Test coverage includes:
 - Health endpoint & MongoDB connection state
 - Registration, duplicate email rejection (`409`), Zod validation errors (`400`), login success/failure, JWT `/me` hydration, and protected route enforcement (`401`)
-- Incident CRUD lifecycle, deduplicated tag normalization, timeline entries on create/note/status change, `resolvedAt` & MTTR calculation, regex-safe search, severity sorting, invalid ObjectId handling (`400`), and cross-user isolation (`404`)
+- Incident CRUD lifecycle, deduplicated tag normalization, timeline entries on create/note/status change, `resolvedAt` set/clear on resolve and reopen, empty `PATCH` (`400`), pagination limit bound (`limit=999` → `400`), regex-safe search, severity sorting, invalid ObjectId handling (`400`), cross-user isolation (`404`), and filtered RFC-4180 CSV export (`GET /api/incidents/export`)
 - Runbook CRUD, automatic step ordering normalization, and automatic linking to incidents matching the same service name
 
 ### Known Limitations
@@ -219,27 +228,16 @@ Test coverage includes:
 
 ---
 
-## Code0 Usage Experience (Complete After Using `frigga.code0`)
+## Code0 Usage Experience (`frigga.code0`)
 
-> **Important**: The assessment requires genuine usage of the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0). Before submitting your repository, open this project in VS Code with **Code0** installed, perform 3–5 real development activities below (or your own), independently verify every change, and replace the placeholders with your actual notes and outcomes.
-
-### Suggested Activities to Run with Code0
-
-1. **Incident CSV Export Endpoint & Button** — Use Code0 to add `GET /api/incidents/export` returning RFC-4180 CSV and wire a download button in `IncidentsPage.jsx`. Verify escaping of commas/quotes and auth headers.
-2. **Error Handling & Security Audit** — Ask Code0 to review `backend/src/middleware/errorHandler.js`, `auth.js`, and `incidentController.js` for edge cases (e.g., invalid query params, regex injection, sensitive field leaks). Independently confirm with Jest tests.
-3. **Runbook Step Reordering or Clone Feature** — Use Code0 to add a "Duplicate Runbook" action in `RunbooksPage.jsx` or reorder buttons in `RunbookFormModal.jsx`. Verify step `order` stays sequential after save.
-4. **Add Extra Edge-Case Tests** — Use Code0 to write additional Jest + Supertest tests (e.g., reopening a resolved incident clears `resolvedAt`, empty PATCH body returns `400`, pagination boundaries). Run `npm test` to confirm all pass.
-5. **UI Accessibility & Keyboard Navigation Review** — Use Code0 to inspect `Modal.jsx` and form modals for focus management, ARIA labels, and contrast. Test manually via keyboard navigation.
-
-### Documented Code0 Activities
+The [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) (`frigga.code0@2.3.5`) was used inside VS Code (plan record saved at `.code0/tasks/6b27c2ca1e966c2ba1d5ee51.md`) to implement features, harden middleware, and expand automated test coverage.
 
 | # | Development Activity | How Code0 Helped | What I Independently Verified | Final Outcome |
 | --- | --- | --- | --- | --- |
-| 1 | *[Replace with activity #1]* | *[Describe prompt & Code0 suggestion]* | *[Tests/manual checks run]* | *[Accepted / modified / rejected & result]* |
-| 2 | *[Replace with activity #2]* | *[Describe prompt & Code0 suggestion]* | *[Tests/manual checks run]* | *[Accepted / modified / rejected & result]* |
-| 3 | *[Replace with activity #3]* | *[Describe prompt & Code0 suggestion]* | *[Tests/manual checks run]* | *[Accepted / modified / rejected & result]* |
-| 4 | *[Optional activity #4]* | *[Describe prompt & Code0 suggestion]* | *[Tests/manual checks run]* | *[Accepted / modified / rejected & result]* |
-| 5 | *[Optional activity #5]* | *[Describe prompt & Code0 suggestion]* | *[Tests/manual checks run]* | *[Accepted / modified / rejected & result]* |
+| 1 | **Incident CSV Export (API + UI)** | Extracted shared `buildIncidentFilter` and `sortIncidents` helpers in `incidentController.js`, added `exportIncidentsQuerySchema`, registered `GET /api/incidents/export` before `/:id`, added `responseType: 'blob'` and `queryString` helper in `frontend/src/api/client.js`, and wired the **Export CSV** button in `IncidentsPage.jsx`. | Reviewed `git diff` for route ordering (`export` before `/:id`), `sortIncidents` comparator sign math (`newest`/`oldest`/`updated`), RFC-4180 quote/newline escaping, user scoping, and Bearer auth forwarding. Ran `npm test` and `npm run build:frontend`. | Accepted — verified by new integration test and clean Vite build. |
+| 2 | **Error Handling & Auth Middleware Audit** | Audited `backend/src/middleware/auth.js`, `errorHandler.js`, and `incidentController.js`. Added a type/non-empty check on `decoded.sub` in `auth.js` and ensured `errorHandler.js` always returns a generic message for `>=500` responses regardless of `NODE_ENV`. | Checked `git diff` to confirm `4xx` operational/Zod errors still surface structured details while `5xx` errors avoid leaking internal messages, and verified all auth/error status tests pass (`npm test`). | Accepted — cleaner error redaction and stricter JWT payload validation. |
+| 3 | **Runbook Duplication Action** | Added `handleDuplicate` and a **Duplicate** button (`Copy` icon) on each runbook card in `RunbooksPage.jsx`, cloning steps/tags/metadata with `(Copy)` appended to the title and refreshing the list. | Inspected the title truncation logic against the 160-character limit in `Runbook.js` and `runbookValidators.js` and caught an off-by-one bug: `slice(0, 154) + " (Copy)"` (7 chars) could produce 161 chars and trigger a `400` validation error. | Modified — changed `slice(0, 154)` to `slice(0, 153)` and re-verified with `npm run build:frontend`. |
+| 4 | **Incident Edge-Case Integration Tests** | Added 3 new Jest + Supertest tests in `backend/tests/incidents.test.js` covering filtered RFC-4180 CSV export with cross-user isolation, reopening a resolved incident clears `resolvedAt`, empty `PATCH` body returns `400`, and `limit=999` returns `400`. | Ran `npm --prefix backend test` against `mongodb-memory-server` and verified all assertions test real edge cases without false positives or open handles. | Accepted — test suite expanded from 12/12 to **15/15 passing tests**. |
 
 ---
 

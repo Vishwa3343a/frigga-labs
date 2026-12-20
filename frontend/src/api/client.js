@@ -22,10 +22,11 @@ export class ApiError extends Error {
 }
 
 async function request(path, options = {}) {
+  const { responseType, ...fetchOptions } = options;
   const token = getToken();
   const headers = {
     'Content-Type': 'application/json',
-    ...(options.headers || {}),
+    ...(fetchOptions.headers || {}),
   };
 
   if (token) {
@@ -35,7 +36,7 @@ async function request(path, options = {}) {
   let response;
   try {
     response = await fetch(`${BASE_URL}${path}`, {
-      ...options,
+      ...fetchOptions,
       headers,
     });
   } catch {
@@ -57,7 +58,21 @@ async function request(path, options = {}) {
     throw new ApiError(message, response.status, payload?.error?.details || null);
   }
 
+  if (responseType === 'blob') {
+    return response.blob();
+  }
+
   return payload;
+}
+
+function queryString(params) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      qs.set(key, String(value));
+    }
+  });
+  return qs.toString();
 }
 
 export const api = {
@@ -71,12 +86,14 @@ export const api = {
   // Incidents
   getSummary: () => request('/incidents/summary'),
   listIncidents: (params = {}) => {
-    const qs = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
-    });
-    const query = qs.toString();
+    const query = queryString(params);
     return request(`/incidents${query ? `?${query}` : ''}`);
+  },
+  exportIncidents: (params = {}) => {
+    const query = queryString(params);
+    return request(`/incidents/export${query ? `?${query}` : ''}`, {
+      responseType: 'blob',
+    });
   },
   getIncident: (id) => request(`/incidents/${id}`),
   createIncident: (body) =>
@@ -89,11 +106,7 @@ export const api = {
 
   // Runbooks
   listRunbooks: (params = {}) => {
-    const qs = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
-    });
-    const query = qs.toString();
+    const query = queryString(params);
     return request(`/runbooks${query ? `?${query}` : ''}`);
   },
   getRunbook: (id) => request(`/runbooks/${id}`),

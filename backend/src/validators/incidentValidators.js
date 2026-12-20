@@ -66,10 +66,15 @@ const listIncidentsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
 
+const exportIncidentsQuerySchema = listIncidentsQuerySchema
+  .pick({ search: true, status: true, severity: true, environment: true, service: true, sort: true })
+  .extend({ sort: listIncidentsQuerySchema.shape.sort });
+
 module.exports = {
   createIncidentSchema,
   updateIncidentSchema,
   addNoteSchema,
   listIncidentsQuerySchema,
+  exportIncidentsQuerySchema,
 };
 

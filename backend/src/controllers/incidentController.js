@@ -9,11 +9,9 @@ function escapeRegex(value) {
 
 const SEVERITY_RANK = { P1: 1, P2: 2, P3: 3, P4: 4 };
 
-const listIncidents = asyncHandler(async (req, res) => {
-  const { search, status, severity, environment, service, sort, page, limit } =
-    req.query;
-
-  const filter = { owner: req.user._id };
+function buildIncidentFilter(query, ownerId) {
+  const { search, status, severity, environment, service } = query;
+  const filter = { owner: ownerId };
   if (status) filter.status = status;
   if (severity) filter.severity = severity;
   if (environment) filter.environment = environment;
@@ -27,7 +25,33 @@ const listIncidents = asyncHandler(async (req, res) => {
       { tags: regex },
     ];
   }
+  return filter;
+}
 
+function sortIncidents(incidents, sort) {
+  if (sort === 'severity') {
+    return incidents.sort((a, b) => {
+      const diff =
+        (SEVERITY_RANK[a.severity] || 99) - (SEVERITY_RANK[b.severity] || 99);
+      if (diff !== 0) return diff;
+      return b.createdAt - a.createdAt;
+    });
+  }
+  const sortMap = {
+    newest: { createdAt: -1 },
+    oldest: { createdAt: 1 },
+    updated: { updatedAt: -1 },
+  };
+  return incidents.sort((a, b) => {
+    const sortObj = sortMap[sort] || sortMap.newest;
+    const field = Object.keys(sortObj)[0];
+    return (b[field] - a[field]) * -sortObj[field];
+  });
+}
+
+const listIncidents = asyncHandler(async (req, res) => {
+  const { sort, page, limit } = req.query;
+  const filter = buildIncidentFilter(req.query, req.user._id);
   const skip = (page - 1) * limit;
 
   let items;
@@ -35,12 +59,7 @@ const listIncidents = asyncHandler(async (req, res) => {
 
   if (sort === 'severity') {
     const allMatching = await Incident.find(filter).sort({ createdAt: -1 });
-    allMatching.sort((a, b) => {
-      const diff =
-        (SEVERITY_RANK[a.severity] || 99) - (SEVERITY_RANK[b.severity] || 99);
-      if (diff !== 0) return diff;
-      return b.createdAt - a.createdAt;
-    });
+    sortIncidents(allMatching, sort);
     total = allMatching.length;
     items = allMatching.slice(skip, skip + limit);
   } else {
@@ -68,6 +87,43 @@ const listIncidents = asyncHandler(async (req, res) => {
       },
     },
   });
+});
+
+const exportIncidents = asyncHandler(async (req, res) => {
+  const filter = buildIncidentFilter(req.query, req.user._id);
+  const incidents = await Incident.find(filter);
+  sortIncidents(incidents, req.query.sort);
+
+  const columns = [
+    'title',
+    'service',
+    'environment',
+    'severity',
+    'status',
+    'summary',
+    'rootCause',
+    'resolution',
+    'tags',
+    'resolvedAt',
+    'createdAt',
+    'updatedAt',
+  ];
+  const escapeCsv = (value) => {
+    const text = Array.isArray(value) ? value.join(', ') : value == null ? '' : String(value);
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const rows = [
+    columns,
+    ...incidents.map((incident) =>
+      columns.map((column) => incident[column])
+    ),
+  ];
+
+  res
+    .status(200)
+    .type('text/csv')
+    .attachment('incidents.csv')
+    .send(rows.map((row) => row.map(escapeCsv).join(',')).join('\r\n'));
 });
 
 const getSummary = asyncHandler(async (req, res) => {
@@ -275,6 +331,7 @@ const deleteIncident = asyncHandler(async (req, res) => {
 
 module.exports = {
   listIncidents,
+  exportIncidents,
   getSummary,
   getIncident,
   createIncident,

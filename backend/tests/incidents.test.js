@@ -118,6 +118,79 @@ describe('Incidents API', () => {
     expect(searchRes.body.data.items).toHaveLength(1);
   });
 
+  test('Export returns filtered RFC-4180 CSV scoped to the authenticated user', async () => {
+    const token = await registerUser();
+    const otherToken = await registerUser('other@example.com', 'Other User');
+
+    await request(app)
+      .post('/api/incidents')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Checkout, "database" outage',
+        service: 'checkout',
+        severity: 'P1',
+        summary: 'Line one\r\nLine two',
+      });
+    await request(app)
+      .post('/api/incidents')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Worker issue', service: 'worker', severity: 'P2' });
+    await request(app)
+      .post('/api/incidents')
+      .set('Authorization', `Bearer ${otherToken}`)
+      .send({ title: 'Private checkout incident', service: 'checkout', severity: 'P1' });
+
+    const res = await request(app)
+      .get('/api/incidents/export?service=checkout')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    expect(res.headers['content-disposition']).toContain('incidents.csv');
+    expect(res.text).toContain('"Checkout, ""database"" outage"');
+    expect(res.text).toContain('"Line one\r\nLine two"');
+    expect(res.text).not.toContain('Worker issue');
+    expect(res.text).not.toContain('Private checkout incident');
+  });
+
+  test('Reopening a resolved incident clears resolvedAt', async () => {
+    const token = await registerUser();
+    const created = await request(app)
+      .post('/api/incidents')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Resolved issue', service: 'api', status: 'resolved' });
+    const incidentId = created.body.data.incident._id;
+
+    const reopened = await request(app)
+      .patch(`/api/incidents/${incidentId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ status: 'investigating' });
+
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.data.incident.status).toBe('investigating');
+    expect(reopened.body.data.incident.resolvedAt).toBeNull();
+  });
+
+  test('Empty PATCH body and limit above 100 return 400', async () => {
+    const token = await registerUser();
+    const created = await request(app)
+      .post('/api/incidents')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Patch validation issue', service: 'api' });
+    const incidentId = created.body.data.incident._id;
+
+    const patchRes = await request(app)
+      .patch(`/api/incidents/${incidentId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+    const limitRes = await request(app)
+      .get('/api/incidents?limit=999')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(patchRes.status).toBe(400);
+    expect(limitRes.status).toBe(400);
+  });
+
   test('Users cannot access another user’s incidents', async () => {
     const tokenA = await registerUser('a@example.com', 'User A');
     const tokenB = await registerUser('b@example.com', 'User B');

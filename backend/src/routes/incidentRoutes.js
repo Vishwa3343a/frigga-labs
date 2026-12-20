@@ -1,6 +1,7 @@
 const express = require('express');
 const {
   listIncidents,
+  exportIncidents,
   getSummary,
   getIncident,
   createIncident,
@@ -15,6 +16,7 @@ const {
   updateIncidentSchema,
   addNoteSchema,
   listIncidentsQuerySchema,
+  exportIncidentsQuerySchema,
 } = require('../validators/incidentValidators');
 
 const router = express.Router();
@@ -23,6 +25,7 @@ router.use(protect);
 
 router.get('/summary', getSummary);
 router.get('/', validate(listIncidentsQuerySchema, 'query'), listIncidents);
+router.get('/export', validate(exportIncidentsQuerySchema, 'query'), exportIncidents);
 router.post('/', validate(createIncidentSchema), createIncident);
 router.get('/:id', getIncident);
 router.patch('/:id', validate(updateIncidentSchema), updateIncident);

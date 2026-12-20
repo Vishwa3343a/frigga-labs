@@ -7,6 +7,7 @@ import {
   Pencil,
   Trash2,
   X,
+  Download,
 } from 'lucide-react';
 import { api } from '../api/client';
 import {
@@ -32,6 +33,7 @@ export function IncidentsPage() {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
 
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -111,6 +113,30 @@ export function IncidentsPage() {
     }
   };
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const csv = await api.exportIncidents({
+        search: search.trim() || undefined,
+        status: status || undefined,
+        severity: severity || undefined,
+        environment: environment || undefined,
+        service: service || undefined,
+        sort,
+      });
+      const url = URL.createObjectURL(csv);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'incidents.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      notify(err.message || 'Failed to export incidents.', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div>
       <header className="page-header">
@@ -120,16 +146,26 @@ export function IncidentsPage() {
             Triage, filter, and manage active and historical cloud incidents.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => {
-            setEditing(null);
-            setModalOpen(true);
-          }}
-        >
-          <Plus size={16} /> Report Incident
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleExport}
+            disabled={exporting}
+          >
+            <Download size={16} /> {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+          >
+            <Plus size={16} /> Report Incident
+          </button>
+        </div>
       </header>
 
       <div className="card">

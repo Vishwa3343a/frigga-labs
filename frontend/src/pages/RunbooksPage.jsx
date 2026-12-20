@@ -75,6 +75,28 @@ export function RunbooksPage() {
     }
   };
 
+  const handleDuplicate = async (rb) => {
+    try {
+      await api.createRunbook({
+        title: `${rb.title.slice(0, 153).trimEnd()} (Copy)`,
+        service: rb.service,
+        severity: rb.severity,
+        triggerCondition: rb.triggerCondition,
+        description: rb.description,
+        steps: (rb.steps || []).map(({ title, command, notes }) => ({
+          title,
+          command,
+          notes,
+        })),
+        tags: rb.tags || [],
+      });
+      notify('Runbook duplicated', 'success');
+      loadRunbooks();
+    } catch (err) {
+      notify(err.message || 'Failed to duplicate runbook.', 'error');
+    }
+  };
+
   const toggleStep = (key) => {
     setCheckedSteps((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -172,6 +194,14 @@ export function RunbooksPage() {
                   <h2 className="card-title">{rb.title}</h2>
                 </div>
                 <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    aria-label="Duplicate runbook"
+                    onClick={() => handleDuplicate(rb)}
+                  >
+                    <Copy size={14} />
+                  </button>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
