@@ -185,11 +185,12 @@ npm run start:backend
 
 ## Screenshots & Demonstration
 
-> Add screenshots or a short demo GIF/video link here before submitting:
-> - `docs/dashboard.png` — Reliability Overview dashboard
-> - `docs/incidents.png` — Incident list with search & filters
-> - `docs/incident-detail.png` — Timeline & linked runbook panel
-> - `docs/runbooks.png` — Runbooks checklist view
+Screenshots below were captured from the seeded demo workspace:
+
+- [Reliability Overview dashboard](docs/dashboard.png)
+- [Incidents table with filters](docs/incidents.png)
+- [Incident detail, response timeline, and linked runbook](docs/incident-detail.png)
+- [Runbooks checklist view](docs/runbooks.png)
 
 ---
 
